@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Guru Piket Netusa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; overscroll-behavior: none; }
+        .page { animation: fadeIn 0.5s ease-in-out; }
+        @media print {
+  body * {
+    visibility: hidden;
+  }
+
+  #print-area,
+  #print-area * {
+    visibility: visible;
+  }
+
+  #print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+
+  nav,
+  button {
+    display: none !important;
+  }
+}
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        template { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+    <!-- Login Screen -->
+    <div id="login-page" class="min-h-screen flex items-center justify-center p-4 bg-gray-100">
+        <div class="w-full max-w-md bg-white rounded-xl shadow-lg p-8">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-800">Aplikasi Guru Piket</h1>
+                <p class="text-gray-500 mt-2">Silakan masuk dengan akun Anda</p>
+            </div>
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label for="username" class="block text-sm font-medium text-gray-700">Username</label>
+                    <input type="text" id="username" name="username" required class="mt-1 w-full px-4 py-3 bg-gray-100 border-transparent rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium text-gray-700">Password</label>
+                    <input type="password" id="password" name="password" required class="mt-1 w-full px-4 py-3 bg-gray-100 border-transparent rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <p id="login-error" class="text-sm text-red-600 hidden">Username atau password salah.</p>
+                <button type="submit" id="login-button" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 transition duration-300 shadow-md flex items-center justify-center">
+                    <span id="login-button-text">Masuk</span>
+                    <div id="login-spinner" class="hidden animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Application Container -->
+    <div id="app-container" class="hidden">
+        <main id="main-content" class="pb-24"></main>
+        <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-t-lg flex justify-around text-xs z-10">
+            <button data-page="dashboard" class="nav-button flex-1 flex flex-col items-center justify-center p-2 text-blue-600">
+                <i data-lucide="layout-dashboard" class="w-5 h-5 mb-1"></i><span>Dasbor</span>
+            </button>
+            <button data-page="add-menu" id="nav-catat-button" class="nav-button flex-1 flex flex-col items-center justify-center p-2 text-gray-500">
+                <i data-lucide="plus-circle" class="w-5 h-5 mb-1"></i><span>Catat</span>
+            </button>
+            <button data-page="reports" class="nav-button flex-1 flex flex-col items-center justify-center p-2 text-gray-500">
+                <i data-lucide="file-text" class="w-5 h-5 mb-1"></i><span>Laporan</span>
+            </button>
+            <button data-page="violations" class="nav-button flex-1 flex flex-col items-center justify-center p-2 text-gray-500">
+                <i data-lucide="shield-alert" class="w-5 h-5 mb-1"></i><span>Pelanggaran</span>
+            </button>
+            <button data-page="info" class="nav-button flex-1 flex flex-col items-center justify-center p-2 text-gray-500">
+                <i data-lucide="info" class="w-5 h-5 mb-1"></i><span>Info</span>
+            </button>
+        </nav>
+    </div>
+    
+    <!-- Modals and Toasts -->
+    <div id="loading-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"><div class="bg-white p-6 rounded-lg flex items-center space-x-4"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div><span id="loading-message" class="font-medium">Memuat data...</span></div></div>
+    <div id="toast-notification" class="hidden fixed top-5 right-5 bg-green-500 text-white py-2 px-4 rounded-lg shadow-lg transition-transform transform-gpu z-50"><p id="toast-message"></p></div>
+
+    <!-- Page Templates -->
+    <template id="dashboard-template">
+        <div class="page p-4">
+            <header class="mb-6">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h1 class="text-2xl font-bold">Dasbor Piket</h1>
+                        <p class="text-gray-500" id="dashboard-date">Memuat tanggal...</p>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button id="admin-button" class="hidden bg-gray-200 text-gray-700 p-2 rounded-full hover:bg-gray-300 transition" data-page="admin"><i data-lucide="settings" class="w-5 h-5"></i></button>
+                        <button id="logout-button" class="bg-red-100 text-red-600 p-2 rounded-full hover:bg-red-200 transition"><i data-lucide="log-out" class="w-5 h-5"></i></button>
+                    </div>
+                </div>
+                <p class="text-gray-600 mt-2" id="welcome-message">Selamat datang!</p>
+            </header>
+            
+            <div id="announcement-banner" class="hidden mb-6 bg-blue-100 border-l-4 border-blue-500 text-blue-800 p-4 rounded-r-lg" role="alert">
+                <div class="flex">
+                    <div class="py-1"><i data-lucide="megaphone" class="w-6 h-6 mr-4"></i></div>
+                    <div>
+                        <p class="font-bold">Pengumuman Hari Ini</p>
+                        <p id="announcement-text" class="text-sm">Memuat pengumuman...</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div class="bg-white p-4 rounded-xl shadow-md text-center"><h3 class="font-bold text-2xl text-yellow-500" id="stat-terlambat">0</h3><p class="text-sm text-gray-600">Terlambat</p></div>
+                <div class="bg-white p-4 rounded-xl shadow-md text-center"><h3 class="font-bold text-2xl text-blue-500" id="stat-izin">0</h3><p class="text-sm text-gray-600">Izin Siswa</p></div>
+                <div class="bg-white p-4 rounded-xl shadow-md text-center"><h3 class="font-bold text-2xl text-green-500" id="stat-sakit">0</h3><p class="text-sm text-gray-600">Sakit Siswa</p></div>
+                <div class="bg-white p-4 rounded-xl shadow-md text-center"><h3 class="font-bold text-2xl text-red-500" id="stat-alpa">0</h3><p class="text-sm text-gray-600">Alpa Siswa</p></div>
+            </div>
+
+            <div class="mb-6">
+                <h2 class="text-lg font-semibold mb-3">Akses Cepat</h2>
+                <div class="space-y-3">
+                    <button data-page="add-menu" id="dashboard-catat-button" class="quick-action-button w-full bg-blue-500 text-white font-semibold py-3 px-4 rounded-lg hover:bg-blue-600 transition flex items-center justify-center space-x-2 shadow"><i data-lucide="plus-circle" class="w-5 h-5"></i><span>Buat Catatan Baru</span></button>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <h2 class="text-lg font-semibold mb-3">Guru Tidak Hadir Hari Ini</h2>
+                <div id="absent-teachers-list" class="space-y-3"><p class="text-gray-500 text-center p-4 bg-white rounded-lg shadow-sm">Tidak ada guru tidak hadir hari ini.</p></div>
+            </div>
+
+            <div>
+                <h2 class="text-lg font-semibold mb-3">Linimasa Kejadian Hari Ini</h2>
+                <div id="recent-incidents-list" class="space-y-3"><p class="text-gray-500 text-center p-4 bg-white rounded-lg shadow-sm">Belum ada kejadian yang dicatat hari ini.</p></div>
+            </div>
+        </div>
+    </template>
+    
+    <template id="add-menu-template">
+        <div class="page p-4">
+            <header class="mb-6 flex items-center justify-between">
+                <div>
+                    <h1 class="text-2xl font-bold">Pilih Jenis Catatan</h1>
+                    <p class="text-gray-500">Apa yang ingin Anda lakukan?</p>
+                </div>
+                <button data-page="dashboard" class="back-button bg-gray-200 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-300 transition flex items-center space-x-2">
+                    <i data-lucide="arrow-left" class="w-5 h-5"></i><span>Kembali</span>
+                </button>
+            </header>
+            <div class="space-y-4">
+                <button data-page="add-incident" class="menu-action-button w-full bg-blue-500 text-white font-bold py-4 px-5 rounded-xl hover:bg-blue-600 transition flex items-center space-x-3 shadow-lg"><i data-lucide="alert-circle" class="w-8 h-8"></i><div class="text-left"><p class="text-lg">Catat Kejadian</p><p class="text-sm font-normal opacity-80">Kerusakan, tamu, pelanggaran, dll.</p></div></button>
+                <button data-page="add-attendance" class="menu-action-button w-full bg-green-500 text-white font-bold py-4 px-5 rounded-xl hover:bg-green-600 transition flex items-center space-x-3 shadow-lg"><i data-lucide="user-check" class="w-8 h-8"></i><div class="text-left"><p class="text-lg">Catat Absensi Siswa</p><p class="text-sm font-normal opacity-80">Terlambat, izin, sakit, atau alpa.</p></div></button>
+                <button data-page="add-teacher-absence" class="menu-action-button w-full bg-purple-500 text-white font-bold py-4 px-5 rounded-xl hover:bg-purple-600 transition flex items-center space-x-3 shadow-lg"><i data-lucide="user-x" class="w-8 h-8"></i><div class="text-left"><p class="text-lg">Catat Absensi Guru</p><p class="text-sm font-normal opacity-80">Guru tidak hadir dan tugasnya.</p></div></button>
+                <button id="external-violation-button" class="menu-action-button w-full bg-red-500 text-white font-bold py-4 px-5 rounded-xl hover:bg-red-600 transition flex items-center space-x-3 shadow-lg"><i data-lucide="shield-plus" class="w-8 h-8"></i><div class="text-left"><p class="text-lg">Isi Form Pelanggaran</p><p class="text-sm font-normal opacity-80">Membuka aplikasi pelanggaran siswa.</p></div></button>
+                <button id="external-absensi-button" class="menu-action-button w-full bg-cyan-500 text-white font-bold py-4 px-5 rounded-xl hover:bg-cyan-600 transition flex items-center space-x-3 shadow-lg"><i data-lucide="calendar-check" class="w-8 h-8"></i><div class="text-left"><p class="text-lg">Buka Absensi Khusus</p><p class="text-sm font-normal opacity-80">Membuka link eksternal absensi.</p></div></button>
+            </div>
+        </div>
+    </template>
+
+    <template id="add-incident-template">
+        <div class="page p-4">
+            <header class="mb-6 flex items-center justify-between"><h1 class="text-2xl font-bold">Catat Kejadian / Jurnal</h1><button data-page="add-menu" class="back-button bg-gray-200 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-300 transition flex items-center space-x-2"><i data-lucide="arrow-left" class="w-5 h-5"></i><span>Kembali</span></button></header>
+            <form id="incident-form" class="space-y-4">
+                <input type="hidden" name="formType" value="Kejadian">
+                <div>
+                    <label for="kategori" class="block text-sm font-medium text-gray-700">Kategori Kejadian</label>
+                    <select id="kategori" name="kategori" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                        <option>Pelanggaran Tata Tertib</option><option>Perkelahian</option><option>Sakit di UKS</option><option>Kehilangan Barang</option><option>Kerusakan Fasilitas</option><option>Kunjungan Tamu</option><option value="Lainnya">Lainnya...</option>
+                    </select>
+                </div>
+                <div id="kategori-lainnya-wrapper" class="hidden">
+                    <label for="kategori-lainnya" class="block text-sm font-medium text-gray-700">Ketik Kategori Lainnya</label>
+                    <input type="text" id="kategori-lainnya" name="kategoriLainnya" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: Penemuan barang">
+                </div>
+                <div>
+                    <label for="pihak-terlibat-select" class="block text-sm font-medium text-gray-700">Pihak Terlibat</label>
+                    <select id="pihak-terlibat-select" name="pihakTerlibat" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">-- Pilih Tipe --</option><option value="Siswa">Siswa</option><option value="Guru">Guru</option><option value="Lainnya">Lainnya (Manual)</option>
+                    </select>
+                </div>
+                <div id="pihak-terlibat-wrapper" class="hidden">
+                    <label for="pihak-terlibat-input" class="block text-sm font-medium text-gray-700">Nama Pihak Terlibat</label>
+                    <input type="text" id="pihak-terlibat-input" list="datalist-warga-sekolah" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Ketik nama...">
+                </div>
+                <div><label for="lokasi" class="block text-sm font-medium text-gray-700">Lokasi Kejadian</label><input type="text" id="lokasi" name="lokasi" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: Kantin, Kelas XI-A"></div>
+                <div><label for="uraian" class="block text-sm font-medium text-gray-700">Uraian/Kronologi</label><textarea id="uraian" name="uraian" rows="4" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Jelaskan kejadian secara rinci"></textarea></div>
+                <div><label for="tindakan" class="block text-sm font-medium text-gray-700">Tindakan yang Diambil</label><textarea id="tindakan" name="tindakan" rows="3" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: Diberi nasihat, menghubungi orang tua"></textarea></div>
+                <div>
+                    <label for="bukti" class="block text-sm font-medium text-gray-700">Unggah Foto/Bukti (Opsional)</label>
+                    <input type="file" id="bukti" name="bukti" accept="image/*" class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                    <p class="text-xs text-gray-500 mt-1">File akan diupload ke Google Drive.</p>
+                </div>
+                <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 transition duration-300 shadow-md">Simpan Laporan</button>
+            </form>
+        </div>
+    </template>
+
+    <template id="add-attendance-template">
+        <div class="page p-4">
+            <header class="mb-6 flex items-center justify-between"><h1 class="text-2xl font-bold">Catat Absensi Siswa</h1><button data-page="add-menu" class="back-button bg-gray-200 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-300 transition flex items-center space-x-2"><i data-lucide="arrow-left" class="w-5 h-5"></i><span>Kembali</span></button></header>
+            <form id="attendance-form" class="space-y-4">
+                <input type="hidden" name="formType" value="Absensi Siswa">
+                <div><label for="kategori-att" class="block text-sm font-medium text-gray-700">Jenis Absensi</label><select id="kategori-att" name="kategori" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"><option value="Terlambat">Keterlambatan</option><option value="Izin">Izin Tidak Masuk</option><option value="Sakit">Sakit Tidak Masuk</option><option value="Alpa">Alpa (Tanpa Keterangan)</option><option value="Izin Meninggalkan Sekolah">Izin Meninggalkan Sekolah</option></select></div>
+                <div>
+                    <label for="kelas-att" class="block text-sm font-medium text-gray-700">Pilih Kelas</label>
+                    <select id="kelas-att" name="kelas" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">-- Memuat Kelas... --</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="pihak-terlibat-att" class="block text-sm font-medium text-gray-700">Nama Siswa</label>
+                    <select id="pihak-terlibat-att" name="pihakTerlibat" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" disabled>
+                        <option value="">-- Pilih Kelas Dahulu --</option>
+                    </select>
+                </div>
+                <div><label for="uraian-att" class="block text-sm font-medium text-gray-700">Keterangan/Alasan</label><textarea id="uraian-att" name="uraian" rows="4" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: Ban bocor, ada urusan keluarga"></textarea></div>
+                <button type="submit" class="w-full bg-green-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-green-700 transition duration-300 shadow-md">Simpan Absensi</button>
+            </form>
+        </div>
+    </template>
+    
+    <template id="add-teacher-absence-template">
+        <div class="page p-4">
+            <header class="mb-6 flex items-center justify-between"><h1 class="text-2xl font-bold">Catat Absensi Guru</h1><button data-page="add-menu" class="back-button bg-gray-200 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-300 transition flex items-center space-x-2"><i data-lucide="arrow-left" class="w-5 h-5"></i><span>Kembali</span></button></header>
+            <form id="teacher-absence-form" class="space-y-4">
+                <input type="hidden" name="formType" value="Absensi Guru">
+                <div><label for="nama-guru" class="block text-sm font-medium text-gray-700">Nama Guru</label><input type="text" id="nama-guru" name="namaGuru" required list="datalist-guru" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Ketik nama guru"></div>
+                <div>
+                    <label for="alasan-guru" class="block text-sm font-medium text-gray-700">Alasan Tidak Hadir</label>
+                    <select id="alasan-guru" name="alasan" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                        <option>Sakit</option><option>Izin</option><option>Dinas Luar</option><option>Tanpa Keterangan</option><option>Cuti</option>
+                    </select>
+                </div>
+                
+                <div class="p-4 border rounded-lg bg-gray-50 space-y-3">
+                    <h3 class="font-semibold text-gray-800">Detail Tugas (Opsional)</h3>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Tugas untuk Kelas</label>
+                        <div id="kelas-checkboxes" class="mt-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                            <p class="text-sm text-gray-500 col-span-full">Memuat daftar kelas...</p>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="isi-tugas" class="block text-sm font-medium text-gray-700">Isi Tugas</label>
+                        <textarea id="isi-tugas" name="isiTugas" rows="3" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: Kerjakan LKS hal 50"></textarea>
+                    </div>
+                    <div>
+                        <label for="keterangan-tugas" class="block text-sm font-medium text-gray-700">Keterangan Tambahan</label>
+                        <input type="text" id="keterangan-tugas" name="keteranganTugas" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: Dikumpul ke guru pengganti">
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-purple-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-purple-700 transition duration-300 shadow-md">Simpan Absensi Guru</button>
+            </form>
+        </div>
+    </template>
+
+   <template id="reports-template">
+  <div class="page p-4">
+
+    <!-- HEADER + TOMBOL CETAK -->
+    <header class="mb-6 flex justify-between items-center">
+      <div>
+        <h1 class="text-2xl font-bold">Laporan Jurnal Piket Harian</h1>
+        <p class="text-gray-500">Tanggal: <span id="report-date"></span></p>
+      </div>
+
+      <button id="print-report"
+        class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition flex items-center gap-2">
+        <i data-lucide="printer" class="w-4 h-4"></i>
+        Cetak
+      </button>
+    </header>
+
+    <!-- AREA YANG DICETAK -->
+    <div id="print-area" class="overflow-x-auto bg-white rounded-lg shadow">
+
+      <!-- JUDUL KHUSUS SAAT PRINT -->
+      <div class="hidden print:block text-center mb-4">
+        <h2 class="text-xl font-bold">LAPORAN JURNAL HARIAN GURU PIKET</h2>
+        <p class="text-sm">Tanggal: <span id="report-date"></span></p>
+        <hr class="my-2">
+      </div>
+
+      <table class="min-w-full divide-y divide-gray-200">
+        <thead class="bg-gray-50">
+          <tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Waktu</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Kategori</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Detail</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Uraian</th>
+          </tr>
+        </thead>
+        <tbody id="reports-table-body" class="divide-y divide-gray-200"></tbody>
+      </table>
+      <!-- BLOK TANDA TANGAN -->
+<div class="mt-10 hidden print:block">
+  <div class="flex justify-end">
+    <div class="text-center">
+      <p class="mb-16">Guru Piket</p>
+      <p class="font-semibold" id="ttd-pencatat">(............................)</p>
+    </div>
+  </div>
+</div>
+
+    </div>
+
+  </div>
+</template>
+
+    <template id="violations-template"><div class="page p-4"><header class="mb-6"><h1 class="text-2xl font-bold">Data Pelanggaran Siswa</h1><p class="text-gray-500">Menampilkan 50 data terakhir.</p></header><div id="violations-list" class="space-y-3"></div></div></template>
+    <template id="info-template"><div class="page p-4"><header class="mb-6"><h1 class="text-2xl font-bold">Papan Informasi</h1><p class="text-gray-500">Pilih pengumuman untuk ditampilkan.</p></header><div class="space-y-4"><div><label for="announcement-select" class="block text-sm font-medium text-gray-700">Pilih Pengumuman</label><select id="announcement-select" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"><option value="">-- Harap Tunggu --</option></select></div><div id="announcement-viewer" class="w-full h-96 bg-gray-200 rounded-lg flex items-center justify-center border"><p class="text-gray-500">Pilih pengumuman untuk melihat file.</p></div></div></div></template>
+    <template id="admin-template"><div class="page p-4"><header class="mb-6"><h1 class="text-2xl font-bold">Data Master</h1><p class="text-gray-500">Pengelolaan data siswa dan guru.</p></header><div class="mb-6 bg-white p-4 rounded-lg shadow"><h2 class="text-lg font-semibold mb-3">Tambah Siswa Baru</h2><form id="add-student-form" class="space-y-3"><input type="text" id="new-student-name" placeholder="Nama Lengkap Siswa" required class="w-full px-3 py-2 bg-gray-100 border-transparent rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"><input type="text" id="new-student-class" placeholder="Kelas (contoh: X-A)" required class="w-full px-3 py-2 bg-gray-100 border-transparent rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"><button type="submit" class="w-full bg-blue-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-600 transition">Tambah Siswa</button></form></div><div class="mb-6"><h2 class="text-lg font-semibold mb-2">Daftar Siswa</h2><div id="student-list" class="bg-white p-4 rounded-lg shadow max-h-60 overflow-y-auto"></div></div><div><h2 class="text-lg font-semibold mb-2">Daftar Guru</h2><div id="teacher-list" class="bg-white p-4 rounded-lg shadow max-h-60 overflow-y-auto"></div></div></div></template>
+    
+    <datalist id="datalist-warga-sekolah"></datalist>
+    <datalist id="datalist-guru"></datalist>
+
+    <script>
+      window.onerror = function (msg, url, line) {
+    console.error('JS ERROR:', msg, 'Line:', line);
+    return true; // cegah blank screen
+};
+    document.addEventListener('DOMContentLoaded', () => {
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbyLji8fa8fOW6TeXOwR7Vw9lgeESIkBunZD_Ypxi8Lwc63EXHu0WBs9eGu7eDIzKd7eRQ/exec";
+        const EXTERNAL_VIOLATION_URL = 'https://www.google.com'; // Ganti dengan URL Form Pelanggaran Anda
+        const EXTERNAL_ABSENSI_URL = 'https://www.google.com'; // Ganti dengan URL Absensi Khusus Anda
+        
+        let masterData = { students: [], teachers: [] };
+        let currentUser = { role: null, name: 'Pengguna' };
+        let records = [];
+        let announcement = null;
+        let displayDate = ''; 
+        let toastTimer = null;
+
+        const loginPage = document.getElementById('login-page');
+        const appContainer = document.getElementById('app-container');
+        const mainContent = document.getElementById('main-content');
+        const loadingModal = document.getElementById('loading-modal');
+        const loadingMessage = document.getElementById('loading-message');
+        const toast = document.getElementById('toast-notification');
+        
+        const templates = {
+            dashboard: document.getElementById('dashboard-template'),
+            'add-menu': document.getElementById('add-menu-template'),
+            'add-incident': document.getElementById('add-incident-template'),
+            'add-attendance': document.getElementById('add-attendance-template'),
+            'add-teacher-absence': document.getElementById('add-teacher-absence-template'),
+            reports: document.getElementById('reports-template'),
+            violations: document.getElementById('violations-template'),
+            admin: document.getElementById('admin-template'),
+            info: document.getElementById('info-template'),
+        };
+        
+        const renderIcons = (element) => {
+            if (window.lucide) {
+                lucide.createIcons({ context: element });
+            }
+        }
+
+        const showToast = (message, isError = false) => {
+            const toastMessage = document.getElementById('toast-message');
+            if (!toastMessage || !toast) return;
+            if (toastTimer) clearTimeout(toastTimer);
+            toastMessage.textContent = message;
+            toast.className = `fixed top-5 right-5 text-white py-2 px-4 rounded-lg shadow-lg transition-transform transform-gpu z-50 ${isError ? 'bg-red-500' : 'bg-green-500'}`;
+            toast.classList.remove('hidden', 'translate-x-full');
+            toast.classList.add('translate-x-0');
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('translate-x-0');
+                toast.classList.add('translate-x-full');
+            }, 3500);
+        };
+        
+        const showPage = (pageName) => {
+            try {
+                const template = templates[pageName];
+                if (!template) {
+                    console.error(`Template untuk halaman "${pageName}" tidak ditemukan.`);
+                    return;
+                }
+                mainContent.innerHTML = '';
+                const newContent = template.content.cloneNode(true);
+                mainContent.appendChild(newContent);
+                renderIcons(mainContent);
+                document.querySelectorAll('.nav-button').forEach(btn => {
+                    btn.classList.toggle('text-blue-600', btn.dataset.page === pageName);
+                    btn.classList.toggle('text-gray-500', btn.dataset.page !== pageName);
+                });
+                window.scrollTo(0, 0);
+                attachDynamicEventListeners(pageName);
+                populatePage(pageName);
+            } catch (e) {
+                console.error(`Error saat merender halaman ${pageName}:`, e);
+                showToast(`Gagal menampilkan halaman ${pageName}.`, true);
+            }
+        };
+
+        const handleLogin = (e) => {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const loginError = document.getElementById('login-error');
+            const loginButtonText = document.getElementById('login-button-text');
+            const loginSpinner = document.getElementById('login-spinner');
+
+            loginButtonText.classList.add('hidden');
+            loginSpinner.classList.remove('hidden');
+            loginError.classList.add('hidden');
+            
+            const url = `${GAS_URL}?action=login&user=${encodeURIComponent(username)}&pass=${encodeURIComponent(password)}`;
+            
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        currentUser.name = data.name;
+                        currentUser.role = data.role;
+                        loginPage.classList.add('hidden');
+                        appContainer.classList.remove('hidden');
+                        fetchInitialData();
+                    } else {
+                        loginError.textContent = data.message;
+                        loginError.classList.remove('hidden');
+                    }
+                })
+                .catch(error => {
+                    loginError.textContent = 'Gagal terhubung ke server: ' + error.message;
+                    loginError.classList.remove('hidden');
+                })
+                .finally(() => {
+                    loginButtonText.classList.remove('hidden');
+                    loginSpinner.classList.add('hidden');
+                });
+        };
+
+        const fetchInitialData = () => {
+            loadingMessage.textContent = 'Memuat data hari ini...';
+            loadingModal.classList.remove('hidden');
+            
+            fetch(`${GAS_URL}?action=getDashboardData`)
+                .then(response => response.json())
+                .then(data => {
+                    if (!data || typeof data.records === 'undefined') {
+                        throw new Error("Server tidak memberikan respons data yang valid.");
+                    }
+                    records = data.records || [];
+                    announcement = data.announcement;
+                    displayDate = data.displayDate || 'Tanggal tidak tersedia'; 
+                    if(data.error) {
+                        showToast('Pesan dari Server: ' + data.error, true);
+                    }
+                    showPage('dashboard');
+                    fetchMasterData(); 
+                })
+                .catch(error => {
+                    showToast('Gagal memuat data awal: ' + error.message, true);
+                    records = []; 
+                    showPage('dashboard');
+                })
+                .finally(() => {
+                    loadingModal.classList.add('hidden');
+                });
+        };
+
+        const fetchMasterData = () => {
+            fetch(`${GAS_URL}?action=getMasterData`)
+                .then(response => response.json())
+                .then(data => {
+                    masterData = data;
+                    populateDataLists();
+                })
+                .catch(error => {
+                    showToast("Gagal memuat data siswa & guru: " + error.message, true);
+                });
+        };
+
+        const handleFormSubmit = (e) => {
+            e.preventDefault();
+            const form = e.target;
+            const formData = new FormData(form);
+            const kelasTugas = Array.from(form.querySelectorAll('input[name="kelasTugas"]:checked')).map(cb => cb.value);
+            
+            const dataObject = Object.fromEntries(formData.entries());
+            if (kelasTugas.length > 0) dataObject.kelasTugas = kelasTugas;
+            
+            dataObject.pencatat = currentUser.name;
+            dataObject.rolePencatat = currentUser.role;
+
+            const fileInput = form.querySelector('input[type="file"]');
+            if (fileInput && fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const fileData = event.target.result.split(',');
+                    dataObject.fileData = fileData[1];
+                    dataObject.fileName = file.name;
+                    dataObject.fileType = file.type;
+                    sendDataToServer(dataObject);
+                };
+                loadingMessage.textContent = 'Mengupload file...';
+                loadingModal.classList.remove('hidden');
+                reader.readAsDataURL(file);
+            } else {
+                sendDataToServer(dataObject);
+            }
+        };
+        
+        const sendDataToServer = (dataObject) => {
+            loadingMessage.textContent = 'Menyimpan data...';
+            loadingModal.classList.remove('hidden');
+            fetch(GAS_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(dataObject)
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.status === 'success') {
+                    showToast('Data berhasil disimpan!');
+                    records.unshift(result.data);
+                    showPage('dashboard');
+                } else {
+                    throw new Error(result.message || 'Terjadi kesalahan di server.');
+                }
+            })
+            .catch(error => {
+                showToast('Gagal menyimpan data: ' + error.message, true);
+            })
+            .finally(() => {
+                loadingModal.classList.add('hidden');
+            });
+        };
+
+        const fetchViolations = () => {
+            const listContainer = document.getElementById('violations-list');
+            if (!listContainer) return;
+            listContainer.innerHTML = '<p class="text-gray-500 text-center">Memuat data pelanggaran...</p>';
+            
+            fetch(`${GAS_URL}?action=getViolations`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        renderViolations(data.data);
+                    } else {
+                        listContainer.innerHTML = `<p class="text-red-500 text-center">${data.message || 'Gagal memuat data.'}</p>`;
+                    }
+                })
+                .catch(error => {
+                    listContainer.innerHTML = '<p class="text-red-500 text-center">Terjadi kesalahan: ' + error.message + '</p>';
+                });
+        };
+
+        const fetchAnnouncements = () => {
+            const select = document.getElementById('announcement-select');
+            if (!select) return;
+            select.disabled = true;
+            select.innerHTML = '<option value="">Memuat...</option>';
+
+            fetch(`${GAS_URL}?action=getAnnouncements`)
+                .then(response => response.json())
+                .then(response => {
+                    if (response.status === 'success') {
+                        renderAnnouncements(response.data);
+                    } else {
+                        select.innerHTML = '<option value="">Gagal memuat</option>';
+                    }
+                })
+                .catch(error => {
+                    select.innerHTML = '<option value="">Error</option>';
+                    showToast('Gagal mengambil pengumuman: ' + error.message, true);
+                });
+        };
+
+        const populatePage = (pageName) => {
+
+    if (pageName === 'dashboard') {
+        document.getElementById('welcome-message').textContent =
+            `Selamat datang, ${currentUser.name}!`;
+        document.getElementById('dashboard-date').textContent = displayDate;
+
+        updateDashboardStats();
+        renderRecentIncidents();
+        renderAbsentTeachers();
+    }
+
+    if (pageName === 'add-attendance') {
+        const kelasSelect = document.getElementById('kelas-att');
+        if (!kelasSelect) return;
+
+        if (masterData.students?.length) {
+            const uniqueClasses = [...new Set(masterData.students.map(s => s.class))].sort();
+            kelasSelect.innerHTML = '<option value="">-- Pilih Kelas --</option>';
+            uniqueClasses.forEach(c => {
+                kelasSelect.innerHTML += `<option value="${c}">${c}</option>`;
+            });
+        }
+    }
+
+    if (pageName === 'add-teacher-absence') {
+        const kelasCheckboxes = document.getElementById('kelas-checkboxes');
+        if (!kelasCheckboxes) return;
+
+        if (masterData.students?.length) {
+            const uniqueClasses = [...new Set(masterData.students.map(s => s.class))].sort();
+            kelasCheckboxes.innerHTML = '';
+            uniqueClasses.forEach(c => {
+                kelasCheckboxes.innerHTML += `
+                    <label class="flex items-center space-x-2">
+                        <input type="checkbox" value="${c}">
+                        <span>${c}</span>
+                    </label>`;
+            });
+        }
+    }
+
+    if (pageName === 'reports') {
+        renderReportsTable();
+
+        const dateEl = document.getElementById('report-date');
+        if (dateEl) dateEl.textContent = displayDate;
+
+        const ttd = document.getElementById('ttd-pencatat');
+        if (ttd) ttd.textContent = currentUser.name;
+
+        const printBtn = document.getElementById('print-report');
+        if (printBtn) {
+            printBtn.onclick = () => window.print();
+        }
+    }
+};
+
+
+        const renderReportsTable = () => {
+    const tableBody = document.getElementById('reports-table-body');
+    if (!tableBody) return; // ⛔ halaman reports belum aktif
+
+    tableBody.innerHTML = '';
+
+    // ⛔ data belum ada / belum dimuat
+    if (typeof records === 'undefined' || !Array.isArray(records) || records.length === 0) {
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="4" class="p-4 text-center text-gray-500">
+              Data laporan belum tersedia.
+            </td>
+          </tr>`;
+        return;
+    }
+
+    records.forEach(rec => {
+        if (!Array.isArray(rec)) return;
+
+        const time = new Date(rec[0]).toLocaleString('id-ID', {
+            timeZone: 'Asia/Jakarta',
+            dateStyle: 'short',
+            timeStyle: 'short'
+        });
+
+        let kategori = '', detail = '', uraian = '';
+
+        if (rec[3] === 'Kejadian') {
+            kategori = rec[4];
+            detail   = rec[5];
+            uraian   = rec[7];
+        } else if (rec[3] === 'Absensi Siswa') {
+            kategori = rec[4];
+            detail   = rec[5];
+            uraian   = rec[6];
+        } else if (rec[3] === 'Absensi Guru') {
+            kategori = rec[5];
+            detail   = rec[4];
+            uraian   = rec[6];
+        }
+
+        tableBody.innerHTML += `
+          <tr>
+            <td class="px-4 py-2 text-sm">${time}</td>
+            <td class="px-4 py-2 text-sm font-medium">${kategori}</td>
+            <td class="px-4 py-2 text-sm">${detail}</td>
+            <td class="px-4 py-2 text-sm">${uraian}</td>
+          </tr>`;
+    });
+};
+
+        const renderRecentIncidents = () => {
+            const listContainer = document.getElementById('recent-incidents-list');
+            listContainer.innerHTML = '';
+            const recent = records.filter(r => r[3] === 'Kejadian').slice(0, 5);
+            if (recent.length === 0) {
+                listContainer.innerHTML = '<p class="text-gray-500 text-center p-4 bg-white rounded-lg shadow-sm">Belum ada kejadian yang dicatat hari ini.</p>';
+                return;
+            }
+            recent.forEach(inc => {
+                const time = new Date(inc[0]).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
+                const card = `<div class="bg-white p-3 rounded-lg shadow-sm flex items-start space-x-3"><div class="bg-blue-100 text-blue-600 p-2 rounded-full"><i data-lucide="alert-circle" class="w-5 h-5"></i></div><div><p class="font-semibold">${inc[4]} - ${inc[5]}</p><p class="text-sm text-gray-500">${(inc[7] || '').substring(0, 50)}...</p><p class="text-xs text-gray-400 mt-1">${time}</p></div></div>`;
+                listContainer.innerHTML += card;
+            });
+            renderIcons(listContainer);
+        };
+
+        const attachDynamicEventListeners = (pageName) => {
+            const pageElement = mainContent;
+            if (!pageElement) return;
+
+            pageElement.querySelectorAll('form').forEach(form => form.addEventListener('submit', handleFormSubmit));
+            pageElement.querySelectorAll('.back-button').forEach(button => button.addEventListener('click', (e) => showPage(e.currentTarget.dataset.page)));
+            
+            if (pageName === 'dashboard') {
+                pageElement.querySelector('#dashboard-catat-button')?.addEventListener('click', (e) => showPage(e.currentTarget.dataset.page));
+                pageElement.querySelector('#admin-button')?.addEventListener('click', () => showPage('admin'));
+                pageElement.querySelector('#logout-button')?.addEventListener('click', handleLogout);
+            }
+            if (pageName === 'add-menu') {
+                pageElement.querySelectorAll('.menu-action-button').forEach(button => {
+                    const page = button.dataset.page;
+                    if(page) button.addEventListener('click', () => showPage(page));
+                });
+                pageElement.querySelector('#external-violation-button')?.addEventListener('click', () => window.open(EXTERNAL_VIOLATION_URL, '_blank'));
+                pageElement.querySelector('#external-absensi-button')?.addEventListener('click', () => window.open(EXTERNAL_ABSENSI_URL, '_blank'));
+            }
+            if (pageName === 'add-incident') {
+                pageElement.querySelector('#kategori')?.addEventListener('change', (e) => {
+                    pageElement.querySelector('#kategori-lainnya-wrapper').classList.toggle('hidden', e.target.value !== 'Lainnya');
+                });
+                pageElement.querySelector('#pihak-terlibat-select')?.addEventListener('change', (e) => {
+                    const wrapper = pageElement.querySelector('#pihak-terlibat-wrapper');
+                    const input = pageElement.querySelector('#pihak-terlibat-input');
+                    if (e.target.value) {
+                        wrapper.classList.remove('hidden');
+                        input.name = "pihakTerlibat";
+                        if (e.target.value === 'Lainnya') {
+                            input.removeAttribute('list');
+                            input.placeholder = 'Ketik manual...';
+                        } else {
+                            input.setAttribute('list', 'datalist-warga-sekolah');
+                            input.placeholder = 'Ketik nama siswa atau guru...';
+                        }
+                    } else {
+                        wrapper.classList.add('hidden');
+                        input.name = "";
+                    }
+                });
+            }
+            if (pageName === 'add-attendance') {
+                const kelasSelect = pageElement.querySelector('#kelas-att');
+                const siswaSelect = pageElement.querySelector('#pihak-terlibat-att');
+                kelasSelect?.addEventListener('change', (e) => {
+                    const selectedClass = e.target.value;
+                    siswaSelect.innerHTML = '<option value="">-- Pilih Siswa --</option>';
+                    if (selectedClass && masterData.students) {
+                        const studentsInClass = masterData.students.filter(s => s.class === selectedClass);
+                        studentsInClass.forEach(student => {
+                            const option = document.createElement('option');
+                            option.value = `${student.name} (${student.class})`;
+                            option.textContent = student.name;
+                            siswaSelect.appendChild(option);
+                        });
+                        siswaSelect.disabled = false;
+                    } else {
+                        siswaSelect.disabled = true;
+                    }
+                });
+            }
+        };
+
+        const populateDataLists = () => {
+            const wargaSekolahDatalist = document.getElementById('datalist-warga-sekolah');
+            const guruDatalist = document.getElementById('datalist-guru');
+            wargaSekolahDatalist.innerHTML = '';
+            guruDatalist.innerHTML = '';
+            if (masterData.students) {
+                masterData.students.forEach(s => wargaSekolahDatalist.innerHTML += `<option value="${s.name} (${s.class})">`);
+            }
+            if (masterData.teachers) {
+                masterData.teachers.forEach(t => {
+                    const guruOption = `<option value="${t.name}">`;
+                    guruDatalist.innerHTML += guruOption;
+                    wargaSekolahDatalist.innerHTML += `<option value="${t.name} (Guru)">`;
+                });
+            }
+        };
+
+        const handleLogout = () => {
+            currentUser = { role: null, name: 'Pengguna' };
+            records = [];
+            masterData = { students: [], teachers: [] };
+            appContainer.classList.add('hidden');
+            loginPage.classList.remove('hidden');
+            document.getElementById('login-form').reset();
+        };
+
+        const updateDashboardStats = () => {
+            const stats = { terlambat: 0, izin: 0, sakit: 0, alpa: 0 };
+            records.forEach(rec => {
+                if (rec[3] === 'Absensi Siswa') {
+                    const kategori = rec[4] || '';
+                    if (kategori === 'Terlambat') stats.terlambat++;
+                    else if (kategori.toLowerCase().includes('izin')) stats.izin++;
+                    else if (kategori.toLowerCase().includes('sakit')) stats.sakit++;
+                    else if (kategori.toLowerCase().includes('alpa')) stats.alpa++;
+                }
+            });
+            document.getElementById('stat-terlambat').textContent = stats.terlambat;
+            document.getElementById('stat-izin').textContent = stats.izin;
+            document.getElementById('stat-sakit').textContent = stats.sakit;
+            document.getElementById('stat-alpa').textContent = stats.alpa;
+        };
+
+        const renderAbsentTeachers = () => {
+            const listContainer = document.getElementById('absent-teachers-list');
+            listContainer.innerHTML = '';
+            const absent = records.filter(r => r[3] === 'Absensi Guru');
+            if (absent.length === 0) {
+                listContainer.innerHTML = '<p class="text-gray-500 text-center p-4 bg-white rounded-lg shadow-sm">Tidak ada guru tidak hadir hari ini.</p>';
+                return;
+            }
+            absent.forEach(rec => {
+                const card = `<div class="bg-white p-3 rounded-lg shadow-sm"><p class="font-semibold">${rec[4]} <span class="text-sm font-normal text-red-500">(${rec[5]})</span></p><p class="text-sm text-gray-600 mt-1"><strong>Tugas:</strong> ${rec[6] || 'Tidak ada tugas.'}</p></div>`;
+                listContainer.innerHTML += card;
+            });
+        };
+
+        const renderViolations = (violations) => {
+            const listContainer = document.getElementById('violations-list');
+            if (!listContainer) return;
+            listContainer.innerHTML = '';
+            if (!violations || violations.length === 0) {
+                listContainer.innerHTML = '<p class="text-gray-500 text-center p-4 bg-white rounded-lg shadow-sm">Tidak ada data pelanggaran yang ditemukan.</p>';
+                return;
+            }
+            violations.forEach(v => {
+                const tanggal = v[1] ? new Date(v[1]).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) : 'Tanggal Kosong';
+                const kelas = v[2] || '-';
+                const namaSiswa = v[3] || 'Nama Siswa Kosong';
+                const jenisPelanggaran = v[4] || 'Jenis Pelanggaran Kosong';
+                const tindakan = v[5] || '-';
+                const pelapor = v[8] || '-';
+                const card = `
+                    <div class="bg-white p-4 rounded-lg shadow-sm space-y-2">
+                        <div class="flex justify-between items-start">
+                            <p class="font-bold text-lg text-gray-800">${namaSiswa} <span class="font-medium text-gray-500 text-base">(${kelas})</span></p>
+                            <p class="text-xs text-gray-500">${tanggal}</p>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-red-600">${jenisPelanggaran}</p>
+                            <p class="text-sm text-gray-700 mt-1"><strong>Tindakan:</strong> ${tindakan}</p>
+                        </div>
+                        <p class="text-xs text-gray-400 text-right pt-1 border-t border-gray-100">Dilaporkan oleh: ${pelapor}</p>
+                    </div>
+                `;
+                listContainer.innerHTML += card;
+            });
+        };
+
+        const renderAnnouncements = (announcements) => {
+            const select = document.getElementById('announcement-select');
+            const viewer = document.getElementById('announcement-viewer');
+            if (!select || !viewer) return;
+            select.innerHTML = '<option value="">-- Pilih Pengumuman --</option>';
+            select.disabled = false;
+            
+            if (!announcements || announcements.length === 0) {
+                select.innerHTML = '<option value="">Tidak ada pengumuman</option>';
+                select.disabled = true;
+                return;
+            }
+
+            announcements.forEach(ann => {
+                const title = ann[0]; 
+                const url = ann[1];   
+                const option = document.createElement('option');
+                option.value = url;
+                option.textContent = title;
+                select.appendChild(option);
+            });
+
+            select.addEventListener('change', (e) => {
+                const selectedUrl = e.target.value;
+                if (selectedUrl) {
+                    let embedUrl = selectedUrl;
+                    if (embedUrl.includes("drive.google.com")) {
+                        embedUrl = embedUrl.replace("/view", "/preview").replace("/edit", "/preview");
+                    }
+                    viewer.innerHTML = `<iframe src="${embedUrl}" class="w-full h-full border-0" >Memuat dokumen...</iframe>`;
+                } else {
+                    viewer.innerHTML = '<p class="text-gray-500">Pilih pengumuman untuk melihat file.</p>';
+                }
+            });
+        };
+
+        // --- INITIALIZATION ---
+        document.getElementById('login-form').addEventListener('submit', handleLogin);
+        document.querySelectorAll('.nav-button').forEach(button => {
+            button.addEventListener('click', (e) => {
+                if (!e.currentTarget.disabled) {
+                    showPage(button.dataset.page)
+                }
+            });
+        });
+        renderIcons(document.body);
+    });
+    </script>
+</body>
+</html>
